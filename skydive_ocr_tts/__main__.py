@@ -78,7 +78,7 @@ def main(argv=None):
         except KeyboardInterrupt:
             audio.close()
             raise
-        return int(audio.failed)
+        return int(audio.failed or audio.playback_failures > 0)
 
     def state(value):
         if value == "already_running":

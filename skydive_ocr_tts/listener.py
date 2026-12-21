@@ -61,7 +61,7 @@ class Listener:
         self.prefix_ocr = 0
         self.state = "stopped"
         self.last_error = None
-        self._dropped = 0
+        self._dropped = self._playback_failures = 0
         self.failed = False
         self.polls = self.frames = self.ocr_calls = 0
 
@@ -78,6 +78,9 @@ class Listener:
                 else {"pending": 0, "busy": False, "dropped": 0}
             )
             stats["dropped"] += self._dropped
+            stats["playback_failures"] = self._playback_failures + stats.get(
+                "playback_failures", 0
+            )
             return dict(
                 state=self.state,
                 backend=self._config["backend"],
@@ -103,6 +106,9 @@ class Listener:
     def error(self, message):
         with self._lock:
             self.last_error = message
+            if self._audio and self._audio.failed:
+                self.failed = True
+                self.stop_event.set()
         notify(self.on_error, message)
 
     def start(self, *, once=False, box=None):
@@ -120,7 +126,7 @@ class Listener:
             self.paused.clear()
             self.failed = False
             self.last_error = None
-            self._dropped = 0
+            self._dropped = self._playback_failures = 0
             self.polls = self.frames = self.ocr_calls = 0
             self.stale_ocr = 0
             self.prefix_ocr = 0
@@ -203,6 +209,8 @@ class Listener:
                     self._dropped += old.dropped
                     self._config, self._audio = c, new
                 old.close()
+                with self._lock:
+                    self._playback_failures += old.playback_failures
             finally:
                 gate.set()
                 if self._audio is not new:
@@ -276,4 +284,5 @@ class Listener:
                 self.failed |= audio.failed
                 with self._lock:
                     self._dropped += audio.dropped
+                    self._playback_failures += audio.playback_failures
                     self._audio = None

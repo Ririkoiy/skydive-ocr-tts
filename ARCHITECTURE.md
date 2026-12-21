@@ -28,6 +28,7 @@ app.start()
 
 - `start(once=False, box=None)` 异步启动，同一实例重复启动返回 False。另一个进程持有互斥量时发出 already_running 并退出。调用 `pause()`、`resume()`、`stop()` 后以状态回调为准。`join(timeout)` 返回是否完全退出，完全退出后可以再次启动。
 - 常见状态为 starting、waiting_service、waiting_process、waiting_overlay、running、degraded、paused、stopping、stopped、failed。回调可能来自调用线程、监听线程或语音线程，只应快速投递消息。不要在回调里直接操作界面、阻塞等待或切换后端。
-- `snapshot()` 提供状态、后端、最近一次错误、窗口轮询数 polls、复制帧数 frames、推理调用数 ocr_calls、已丢弃的过期结果数 stale_ocr、经像素核对可复用的旧结果数 prefix_ocr、语音等待数 pending、忙碌标志 busy 和累计溢出数 dropped。prefix_ocr 计结果数，经过增量去重后不一定产生新语句。多窗口时统计为各窗口总数。仅统计客户端队列，无法观测外部服务内部排队。
+- `snapshot()` 提供状态、后端、最近一次错误、窗口轮询数 polls、复制帧数 frames、推理调用数 ocr_calls、已丢弃的过期结果数 stale_ocr、经像素核对可复用的旧结果数 prefix_ocr、语音等待数 pending、忙碌标志 busy、累计溢出数 dropped 和累计播放失败数 playback_failures。prefix_ocr 计结果数，经过增量去重后不一定产生新语句。多窗口时统计为各窗口总数。仅统计客户端队列，无法观测外部服务内部排队。
+- 单次播放失败会触发 on_error，保留最近一次错误并继续处理队列。取消的任务不计入 playback_failures。统计跨后端切换累计，停止后可查，下次启动清零。正常退出为 stopped，监听器或语音工作线程的致命异常才会导致 failed。
 - `list_voices("sapi")`、`list_devices("sapi")` 返回可选名称。监听器就绪后可调用 `app.switch_backend("sapi", {"voice": "Huihui", "volume": 80})`，第二个参数替换相应的后端配置表，省略时沿用已有配置。需要持久化时显式调用 `save_config(app.config)`。切换不会自动改写用户文件。同步操作失败会抛出异常。
 - `app.preview("试听")` 使用当前后端打断并试听。未启动监听器时可调用 `listener.preview(config, text, on_error)`，返回自动排空退出的语音队列，提前取消可用 `request_close()`。设备查询、联网音色枚举、热切换、配置文件 I/O、初始化试听和阻塞式 join 应放在界面线程外。

@@ -1,13 +1,43 @@
 """Track screen positions separately from committed speech offsets."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from difflib import SequenceMatcher
+from os.path import commonprefix
 
 import cv2
 import numpy as np
 
-END = re.compile(r"""(?:[。！？!?；;…]+|(?<!\d)\.+|\.(?!\d))[。！？!?….”’」』"']*""")
+# Match URLs before punctuation so query strings and path parameters stay intact.
+BOUNDARY = re.compile(
+    r"(?P<url>(?:https?://|www\.|(?<![\w-])[\w-]+(?:\.[\w-]+)+[/?])"
+    r"""[^\s<>"“”，。！？；…]*[^\s<>"“”，。！？；….!?;])"""
+    r"""|[。！？!?；;….]+[”’」』"']*""",
+    re.IGNORECASE,
+)
+ABBREVIATION = re.compile(
+    r"(?<![a-z])(?:mr|mrs|ms|dr|prof|sr|jr|st|vs|etc|fig|no|inc|ltd|approx|"
+    r"dept|e\.g|i\.e|(?:[a-z]\.)+[a-z])\.$",
+    re.IGNORECASE | re.ASCII,
+)
+
+
+def sentence_ends(text):
+    for match in BOUNDARY.finditer(text):
+        if match.lastgroup == "url":
+            continue
+        i, end = match.span()
+        if match[0] == ".":
+            left, right = text[max(0, i - 1) : i], text[end : end + 1]
+            if (
+                right
+                and (right.isalnum() or right == "_")
+                and (not left or left.isalnum() or left.isspace() or left in "_-/\\(")
+            ):
+                continue
+            if ABBREVIATION.search(text[max(0, end - 20) : end]):
+                continue
+        yield end
 
 
 def compact(text):
@@ -22,9 +52,33 @@ def prefix_end(spoken, text):
         return len(spoken)
     if spoken.startswith(text):
         return None  # Temporary truncation. Keep the longer cursor.
+    # Compare the changed sentence without borrowing a tolerance budget
+    # from earlier, unchanged sentences.
+    common = commonprefix((spoken, text))
+    boundary = max(common.rfind(ch) for ch in "。！？!?；;…") + 1
+    return boundary + align_suffix(spoken[boundary:], text[boundary:])
+
+
+def align_suffix(spoken, text):
     n = len(spoken)
-    if n < 3:
+    # An earlier short answer may also change before a long unchanged tail.
+    first = re.search(r"[。！？!?；;…]", spoken[:4])
+    if first and not text.startswith(spoken[: first.start()]):
         return 0
+    if n < 8:
+        # A dropped terminator alone does not invalidate a word-for-word prefix.
+        if spoken[-1] in "。！？!?；;…." and text.startswith(spoken[:-1]):
+            return n - 1
+        # Only tolerate a short OCR substitution with an aligned terminator
+        # and additional text confirming that the bubble is still growing.
+        if (
+            n < 5
+            or len(text) <= n
+            or spoken[-1] not in "。！？!?；;…."
+            or text[n - 1] != spoken[-1]
+        ):
+            return 0
+        return n if sum(a != b for a, b in zip(spoken, text)) == 1 else 0
     tolerance = min(6, max(1, n // 10))
     matcher = SequenceMatcher(None, spoken, text[: n + tolerance], autojunk=False)
     blocks = matcher.get_matching_blocks()[:-1]
@@ -65,6 +119,7 @@ class Bubble:
     text: str = ""
     since: float = 0
     partial: bool = False
+    occurrences: dict[str, list[int]] = field(default_factory=dict)
 
     def observe(self, ink, now):
         if ink.shape != self.ink.shape or (
@@ -76,7 +131,7 @@ class Bubble:
     def accept_prefix(self, previous, text):
         # Accept only punctuated text backed by unchanged pixels. The new
         # frame may extend the last row to the right or add rows below it.
-        if not END.search(text):
+        if next(sentence_ends(text), None) is None:
             return False
         old_rows = np.flatnonzero(previous.any(axis=1))
         if not len(old_rows):
@@ -116,14 +171,21 @@ class Bubble:
         start = prefix_end(self.spoken, token)
         if start is None:
             return
-        if start == 0:
-            self.spoken = ""
+        if start < len(self.spoken) and self.spoken.startswith(token[:start]):
+            # An edit rewound the cursor. Reuse the original occurrence numbers
+            # for any unchanged sentences after the edit.
+            self.spoken = token[:start]
+            for word, ends in list(self.occurrences.items()):
+                while ends and ends[-1] > start:
+                    ends.pop()
+                if not ends:
+                    del self.occurrences[word]
         offsets = [i + 1 for i, ch in enumerate(self.text) if not ch.isspace()]
         tail = self.text[offsets[start - 1] if start else 0 :]
         cut = 0
-        for match in END.finditer(tail):
-            part = tail[cut : match.end()].strip()
-            cut = match.end()
+        for end in sentence_ends(tail):
+            part = tail[cut:end].strip()
+            cut = end
             start += len(compact(part))
             self.spoken = token[:start]
             if any(c.isalnum() for c in part):
@@ -171,10 +233,15 @@ class Tracker:
         for box, state in self.items.items():
             for msg in state.messages(now, self.timeout):
                 token = compact(msg)
-                if now - self.recent.get(token, -100) > 10:
+                # A new occurrence in the same reply is intentional. A rebuilt
+                # tracker seeing the same occurrences should stay silent.
+                ends = state.occurrences.setdefault(token, [])
+                ends.append(len(state.spoken))
+                key = (token, len(ends))
+                if now - self.recent.get(key, -100) > 10:
                     messages.append((box, msg))
-                    self.recent[token] = now
-        for token, stamp in list(self.recent.items()):
+                    self.recent[key] = now
+        for key, stamp in list(self.recent.items()):
             if now - stamp >= 12:
-                del self.recent[token]
+                del self.recent[key]
         return messages

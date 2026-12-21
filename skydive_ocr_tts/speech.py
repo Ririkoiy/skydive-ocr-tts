@@ -183,7 +183,8 @@ class SpeechQueue:
         self.condition = threading.Condition()
         self.cancel = threading.Event()
         self.closing = False
-        self.failed = False
+        self.failed = False  # Only a worker failure makes this queue unusable.
+        self.playback_failures = 0
         self.ready = Future()
         self.thread = threading.Thread(
             target=self._run, args=(factory,), name="skydive-speech", daemon=True
@@ -197,6 +198,7 @@ class SpeechQueue:
                 "pending": len(self.pending),
                 "busy": self.busy,
                 "dropped": self.dropped,
+                "playback_failures": self.playback_failures,
             }
 
     def speak(self, text, interrupt=False):
@@ -243,7 +245,9 @@ class SpeechQueue:
             if not self.ready.done():
                 self.ready.set_exception(exc)
             else:
-                self.failed = True
+                with self.condition:
+                    self.failed = self.closing = True
+                    self.pending.clear()
                 notify(self.on_error, f"语音线程异常：{type(exc).__name__}")
 
     def _serve(self, factory):
@@ -275,7 +279,8 @@ class SpeechQueue:
                 output.speak(text, interrupt, cancel=cancel)
             except Exception as exc:  # noqa: BLE001 - isolate vendor errors without leaking secrets
                 if not cancel.is_set():
-                    self.failed = True
+                    with self.condition:
+                        self.playback_failures += 1
                     notify(self.on_error, f"朗读失败：{type(exc).__name__}")
             finally:
                 with self.condition:
