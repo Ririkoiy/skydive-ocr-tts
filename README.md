@@ -228,4 +228,4 @@ Remove-Item Env:PYTHONPATH
 
 ## 许可
 
-本项目以 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE) 公开源码。许可对 Anthropic 及条款中列出的相关方设有限制。使用和再分发前请阅读完整条款。第三方依赖仍适用各自的许可。
+本项目以 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE) 公开源码。许可对 Anthropic 及条款中列出的相关方设有限制。使用或再分发本项目之前，请先阅读[完整许可条款](LICENSE)。第三方依赖仍适用各自的许可。
