@@ -1,10 +1,16 @@
 # skydive-ocr-tts
 
-Windows 11 x64 的 Skydive 气泡朗读工具。Python 3.12，使用 uv 管理依赖。默认使用离线 SAPI。截图和 OCR 留在本机，选择 Edge、OpenAI Compatible 或自定义服务时会把识别出的文字发往相应服务。请确认目标可信。Console 会在终端显示原文。
+Windows 11 x64 的 Skydive 气泡朗读工具。运行环境为 Python 3.12 x64。默认使用离线 SAPI。截图和 OCR 留在本机，选择 Edge、OpenAI Compatible 或自定义服务时会把识别出的文字发往相应服务。请确认目标可信。Console 会在终端显示原文。
 
 ## 启动
 
-安装 uv 后在项目目录运行。首次启动会按 uv.lock 安装依赖。
+解压到可写目录后，双击 `start.bat`。首次启动需要联网下载依赖，请等待安装完成，程序会自动开始监听。以后直接双击同一个文件，无需手动创建或激活虚拟环境。
+
+- **已安装 uv** 时，脚本优先使用 uv，按 `uv.lock` 准备 Python 和依赖。若 uv 运行失败，脚本会显示错误并停止。
+- **没有 uv** 时，脚本会依次尝试 `py -3.12`、`python`、`python3`，选择 64 位 CPython 3.12（x64），自动创建 `.venv-pip` 并按 [requirements.txt](requirements.txt) 安装依赖。后续启动复用此环境。依赖清单发生变化或上次安装失败时会重新执行安装。
+- **两者都没有** 时，请先安装 Python 3.12 x64，安装时启用 Python 启动器或勾选加入 PATH，再双击 `start.bat`。如果提示已有的 `.venv-pip` 无效，请关闭程序，将该文件夹改名后重新启动。
+
+双击 `start-sapi.bat` 可强制使用系统语音，它也会自动选择环境。需要指定其他参数时，可在项目目录打开 PowerShell 运行以下命令。
 
 ```powershell
 .\start.bat
@@ -14,7 +20,9 @@ Windows 11 x64 的 Skydive 气泡朗读工具。Python 3.12，使用 uv 管理�
 .\start.bat --backend sapi --check
 ```
 
-双击 start.bat 使用配置，start-sapi.bat 指定系统语音。将 [config.example.toml](config.example.toml) 复制为同目录的 config.local.toml，仅修改选用的后端。命令行优先，改配置后重启。Ctrl+C 取消排队和播放并退出。
+### 启动配置
+
+将 [config.example.toml](config.example.toml) 复制为同目录的 config.local.toml，仅修改选用的后端。命令行优先，改配置后重启。Ctrl+C 取消排队和播放并退出。
 
 - `--check` 初始化所选后端，不截图、不朗读。仅 Local HTTP 会请求健康检查。其他后端不会验证远端鉴权、网络或声卡。
 - `--once` 读取当前一帧的完整气泡，跳过跨帧跟踪，等待本地队列完成。外部播放服务只等待请求返回。
@@ -126,10 +134,7 @@ timeout = 60
 
 ## 环境检查与扩展
 
-```powershell
-uv sync --locked
-uv run --locked python -m skydive_ocr_tts --check
-```
+执行 `.\start.bat --check` 检查当前后端，看到 `ready` 表示初始化成功。
 
 新增自行播放的后端实现 speech.py 的 Backend 接口。返回音频的后端可继承 providers.AudioBackend 并实现异步 chunks，然后在 BACKENDS 注册。队列在单一工作线程中创建和使用适配器，OCR 线程仅提交文字。
 
