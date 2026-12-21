@@ -1,16 +1,87 @@
-# skydive-ocr-tts
+<div align="center">
 
-Windows 11 x64 的 Skydive 气泡朗读工具。运行环境为 Python 3.12 x64。默认使用离线 SAPI。截图和 OCR 留在本机，选择 Edge、OpenAI Compatible 或自定义服务时会把识别出的文字发往相应服务。请确认目标可信。Console 会在终端显示原文。
+# Skydive OCR TTS
 
-## Windows 桌面版
+**简体中文** · [English](README.en.md)
 
-使用已打包版本时，解压完整目录，双击 `Skydive-OCR-TTS.exe`。从源码启动时请按下方说明操作。
+让 OpenAI Skydive 的回复气泡开口说话。
 
-双击 [start-gui.bat](start-gui.bat) 准备环境并用 pythonw 打开设置。首次安装需要联网。也可以运行 `uv run --locked python -m skydive_ocr_tts --gui` 或 `.\start.bat --gui` 保留控制台。CLI 和 GUI 共用同一份 `config.local.toml` 和 Windows 监听互斥量。已有实例时先退出旧监听，再点「重试」。
+[![Release](https://img.shields.io/github/v/release/Ririkoiy/skydive-ocr-tts?color=3659cf)](https://github.com/Ririkoiy/skydive-ocr-tts/releases/latest)
+![Windows 11 x64](https://img.shields.io/badge/Windows_11-x64-0078D4)
+![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB)
+![PySide6](https://img.shields.io/badge/GUI-PySide6-16836c)
+[![MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-596478)](LICENSE)
 
-界面跟随 Windows 显示语言。中文显示语言使用简体中文，其他语言使用英文。收到系统语言更改通知后，窗口和托盘会自动更新，保留当前草稿。若 Windows 要求注销，重新登录启动后生效。语言切换不会更换语音后端、音色或翻译识别出的内容。
+[![下载 Windows 11 x64 便携版](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-Windows_x64_ZIP-3158D4?style=for-the-badge)](https://github.com/Ririkoiy/skydive-ocr-tts/releases/latest/download/Skydive-OCR-TTS-win-x64.zip)
 
-The desktop app follows the Windows display language. It uses Simplified Chinese for Chinese locales and English otherwise. Run `start-gui.bat` to open settings. Closing the window keeps the listener in the system tray. Choose **Exit** from the tray menu to stop it.
+解压即用，无需安装 Python · [版本说明](https://github.com/Ririkoiy/skydive-ocr-tts/releases/latest)
+
+</div>
+
+## 快速开始
+
+1. 将 ZIP **完整解压**到可写目录，保留与 `Skydive-OCR-TTS.exe` 同级的 `_internal` 文件夹。
+2. 双击 `Skydive-OCR-TTS.exe`，点蓝色播放按钮试听。默认使用 Windows SAPI 离线朗读。
+3. 向 Skydive 提问，让回复气泡保持可见。程序启动后会自动监听，边出字边按句朗读，并跟踪已读内容，减少重复朗读。
+
+想听晓晓？在「语音设置」里把语音后端切到 **Edge**，试听后点「保存设置」。关闭窗口会留在托盘继续监听，右键托盘图标选择「退出」即可停止。
+
+> **隐私提示** · 程序只捕获 Skydive 的回复画布，截图和 OCR 留在本机。使用在线音色时，识别出的文字会发给所选服务。请确认服务可信，在线试听和连接测试可能产生费用。
+
+| 语音设置 | 高级设置 |
+| :---: | :---: |
+| [![试听系统音色、选择输出设备和调整语速](docs/images/voice.webp)](docs/images/voice.webp) | [![启动选项、OCR 线程和运行统计](docs/images/advanced.webp)](docs/images/advanced.webp) |
+
+截图底部的黄点表示已有另一个实例在监听。从托盘退出旧实例，或在旧终端按 **Ctrl+C**，再点「重试」即可。
+
+## 语音后端
+
+| backend | 配置与播放方式 |
+| --- | --- |
+| sapi | Windows SAPI 自行播放。voice 为空用系统默认，也可填已安装音色名片段，如 Huihui。rate 为 -10 至 10，volume 为 0 至 100。 |
+| edge | edge-tts 在线合成，默认 zh-CN-XiaoxiaoNeural。rate、volume 使用带符号的百分比，pitch 使用带符号的 Hz。接收 MP3 流。 |
+| openai | 向 base_url 后追加 /audio/speech。发送 model、voice、input 和 response_format。extra_body 表中的附加参数在顶层合并，标准字段优先。 |
+| custom | 自定义 HTTP 请求，服务返回音频，由本程序播放。 |
+| local | 保留原有回环协议，语音由外部服务播放。兼容旧的 backend = "http" 和顶层 port。 |
+| console | 调试文字输出，无合成请求。 |
+
+OpenAI Compatible 默认从环境变量 `OPENAI_API_KEY` 读取密钥。可将 api_key 设置为 `${其他变量名}`（使用实际的英文变量名），也可使用本地配置字符串。无需认证的兼容服务可设为空字符串。自定义 headers 同样支持 `${TTS_API_KEY}`。不要提交真实密钥，config.local.toml 已被 Git 忽略。
+
+<details>
+<summary>Custom HTTP 请求示例、音频格式与 Local HTTP 协议</summary>
+
+### Custom HTTP
+
+```toml
+[custom]
+url = "https://example.com/tts"
+method = "POST"
+headers = { Authorization = "Bearer ${TTS_API_KEY}" }
+body = { input = { text = "{text}" }, voice = "demo" }
+response = "base64"
+field = "data.audio"
+format = "mp3"
+timeout = 60
+```
+
+- 表格形式的 body 会递归替换字符串中的 `{text}`，然后进行 JSON 编码。GET 使用平坦表作为查询参数。其他方法也可使用字符串 body 发送原始 UTF-8 文本，此时按需指定 Content-Type。请求不跟随重定向。
+- `binary` 直接解码音频流。`base64` 和 `hex` 等待完整响应后解码，field 可指定 JSON 路径（如 data.0.audio），空字符串表示响应本身是编码文本。服务应只返回音频，避免服务端也播放。
+- Edge、OpenAI 和 Custom 共用 PyAV 解码与 sounddevice 播放。支持 mp3、wav、flac、aac、ogg、opus（Ogg 封装）和 pcm（单声道有符号 16 位小端，sample_rate 默认 24000）。Custom 的 auto 可探测有封装的音频。开始播放时间还取决于服务端分块、解码缓冲和设备。后端表内 timeout 是 HTTP 请求超时秒数。
+
+### Local HTTP
+
+使用明文 IPv4 回环 127.0.0.1，默认端口 19881。启动时轮询 GET /health 直到 JSON status 为 ready。POST /speak 发送 `{"text":"你好","interrupt":false}`，打断时 interrupt 为 true。Ctrl+C 时向 /stop 发送 `{}`，不会关闭外部服务。已发出的同步请求可能需等到返回或超时。
+
+如果外部服务也会启动 OCR，请先运行本程序并等待服务就绪，避免重复监听。
+
+</details>
+
+## 使用指南
+
+<details>
+<summary>桌面设置、试听、保存与托盘</summary>
+
+界面跟随 Windows 显示语言。中文环境使用简体中文，其他语言使用英文。收到系统语言更改通知后，窗口和托盘会自动更新，保留当前草稿。若 Windows 要求注销，重新登录启动后生效。语言切换不会更换语音后端、音色或翻译识别出的内容。
 
 - **语音设置**　启动后自动监听。SAPI 可调整语速和音量，Edge 还可调整音调。音色框可以手动输入。刷新 Edge 音色列表需要联网。HTTP 服务的配置入口位于高级设置。试听使用草稿，播放时可点「停止」。Console 仅向终端输出，使用 pythonw 启动时没有可见终端。
 - **朗读行为**　完整句按标点提交，未完句等待时间默认 0.65 秒。重建气泡后的重复抑制由 `dedup_seconds` 控制，默认 10 秒，范围 0 到 600 秒，0 关闭。两组参数都能单独恢复默认值，保存后生效。
@@ -18,9 +89,16 @@ The desktop app follows the Windows display language. It uses Simplified Chinese
 - **保存与回退**　切换到在线后端或修改当前在线配置时会先询问是否发送验证请求。验证、设备初始化或写入失败时保留旧队列与文件，可修正草稿后重试。保存会重排 TOML 并移除注释。语音参数或队列长度改变会清空原队列。仅修改朗读策略、OCR 或界面选项会保留正在播放的语音。
 - **托盘**　关闭窗口后继续运行，点击托盘图标恢复窗口。右键菜单可暂停、恢复、切换已保存的后端或退出。退出会取消试听，等待监听和工作线程释放资源。系统托盘不可用时关闭即退出。「登录时自动启动」默认关闭，保存时管理当前用户 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 下的 `Skydive OCR TTS`。移动安装目录前请先关闭并保存。启动时隐藏到托盘可单独设置，对应 `[gui]` 下的 `start_hidden`。
 
+</details>
+
+<details>
+<summary>从源码启动、命令行参数、音色和输出设备</summary>
+
+双击 [start-gui.bat](start-gui.bat) 准备环境并用 pythonw 打开设置。首次安装需要联网。也可以运行 `uv run --locked python -m skydive_ocr_tts --gui` 或 `.\start.bat --gui` 保留控制台。CLI 和 GUI 共用同一份 `config.local.toml` 和 Windows 监听互斥量。已有实例时先退出旧监听，再点「重试」。
+
 ## 命令行启动
 
-解压到可写目录后，双击 `start.bat`。首次启动需要联网下载依赖，请等待安装完成，程序会自动开始监听。以后直接双击同一个文件，无需手动创建或激活虚拟环境。
+将源码放到可写目录后，双击 `start.bat`。首次启动需要联网下载依赖，请等待安装完成，程序会自动开始监听。以后直接双击同一个文件，无需手动创建或激活虚拟环境。
 
 - **已安装 uv** 时，脚本优先使用 uv，按 `uv.lock` 准备 Python 和依赖。若 uv 运行失败，脚本会显示错误并停止。
 - **没有 uv** 时，脚本会依次尝试 `py -3.12`、`python`、`python3`，选择 64 位 CPython 3.12（x64），自动创建 `.venv-pip` 并按 [requirements.txt](requirements.txt) 安装依赖。后续启动复用此环境。依赖清单发生变化或上次安装失败时会重新执行安装。
@@ -38,7 +116,7 @@ The desktop app follows the Windows display language. It uses Simplified Chinese
 
 ### 启动配置
 
-将 [config.example.toml](config.example.toml) 复制为同目录的 config.local.toml，仅修改选用的后端。命令行优先，改配置后重启。Ctrl+C 取消排队和播放并退出。
+将 [config.example.toml](config.example.toml) 复制为同目录的 `config.local.toml`，仅修改选用的后端。命令行优先，改配置后重启。Ctrl+C 取消排队和播放并退出。
 
 - `--check` 初始化所选后端，不截图、不朗读。仅 Local HTTP 会请求健康检查。其他后端不会验证远端鉴权、网络或声卡。
 - `--once` 读取当前一帧的完整气泡，跳过跨帧跟踪，等待本地队列完成。外部播放服务只等待请求返回。
@@ -60,6 +138,11 @@ The desktop app follows the Windows display language. It uses Simplified Chinese
 SAPI、Edge、OpenAI、Custom 表中的 `device` 为空时使用默认设备。Edge、OpenAI、Custom 共用 PortAudio 设备列表，名称包括主机 API。SAPI 使用独立列表。指定设备不存在时提示错误。Local HTTP 由服务端决定播放设备。
 
 顶层 `queue_limit` 默认 16，限制等待中的语句数量。满时淘汰最旧的等待项，保留正在播放的内容及新消息。长时间积压可适当提高语速或使用打断。监听器调用、状态回调、配置保存见 [监听器架构](ARCHITECTURE.md)。
+
+</details>
+
+<details>
+<summary>窗口捕获、系统黄框与诊断</summary>
 
 ## 独立窗口捕获与诊断
 
@@ -91,6 +174,11 @@ SAPI、Edge、OpenAI、Custom 表中的 `device` 为空时使用默认设备。E
 - 初始化失败会报错退出。持续监听时某个窗口捕获失败会提示并跳过，其他窗口可继续工作。请检查 Windows 捕获权限、应用是否可见及显卡支持。没有全屏回退路径。
 - 按每显示器 DPI 感知获取物理坐标。`--box` 使用桌面坐标，只处理完全位于该范围内的气泡。窗口缩放后重建捕获资源，窗口消失或进程重启时丢弃旧状态。各窗口独立跟踪，共享短期文字去重。
 
+</details>
+
+<details>
+<summary>增量朗读、去重、打断与 OCR 线程</summary>
+
 ## 增量朗读
 
 连续监听时，WGC 收到新帧后按约 120 ms 间隔轮询，连续约 600 ms 没有新帧则恢复到约 350 ms。OCR 独立运行，每个气泡只等待最新的文字掩码。推理期间如果仅在末行右侧或下方追加了内容，程序会核对原有文字区域的像素，提前朗读已确认的完整句。未完句等待最新结果。旧内容被改写、遮挡或消失时丢弃不匹配的结果。静止时保留气泡并继续计时，全透明帧清除该窗口的气泡。短暂出现后消失的内容仍可能来不及识别。
@@ -111,42 +199,10 @@ inter_op_num_threads = 1
 
 默认按提交顺序播放。顶层 `interrupt = true` 时，新一帧有可读内容就取消前一批播放、清空旧队列，同帧各句仍按顺序播放。流式出字时建议保持默认值。失败的任务会报告错误类型并跳过，避免重试已播放的部分。
 
-## 语音后端
+</details>
 
-| backend | 配置与播放方式 |
-| --- | --- |
-| sapi | Windows SAPI 自行播放。voice 为空用系统默认，也可填已安装音色名片段，如 Huihui。rate 为 -10 至 10，volume 为 0 至 100。 |
-| edge | edge-tts 在线合成，默认 zh-CN-XiaoxiaoNeural。rate、volume 使用带符号的百分比，pitch 使用带符号的 Hz。接收 MP3 流。 |
-| openai | 向 base_url 后追加 /audio/speech。发送 model、voice、input 和 response_format。extra_body 表中的附加参数在顶层合并，标准字段优先。 |
-| custom | 自定义 HTTP 请求，服务返回音频，由本程序播放。 |
-| local | 保留原有回环协议，语音由外部服务播放。兼容旧的 backend = "http" 和顶层 port。 |
-| console | 调试文字输出，无合成请求。 |
-
-OpenAI Compatible 默认从环境变量 `OPENAI_API_KEY` 读取密钥。可将 api_key 设置为 `${其他变量名}`（使用实际的英文变量名），也可使用本地配置字符串。无需认证的兼容服务可设为空字符串。自定义 headers 同样支持 `${TTS_API_KEY}`。不要提交真实密钥，config.local.toml 已被 Git 忽略。
-
-### Custom HTTP
-
-```toml
-[custom]
-url = "https://example.com/tts"
-method = "POST"
-headers = { Authorization = "Bearer ${TTS_API_KEY}" }
-body = { input = { text = "{text}" }, voice = "demo" }
-response = "base64"
-field = "data.audio"
-format = "mp3"
-timeout = 60
-```
-
-- 表格形式的 body 会递归替换字符串中的 `{text}`，然后进行 JSON 编码。GET 使用平坦表作为查询参数。其他方法也可使用字符串 body 发送原始 UTF-8 文本，此时按需指定 Content-Type。请求不跟随重定向。
-- `binary` 直接解码音频流。`base64` 和 `hex` 等待完整响应后解码，field 可指定 JSON 路径（如 data.0.audio），空字符串表示响应本身是编码文本。服务应只返回音频，避免服务端也播放。
-- Edge、OpenAI 和 Custom 共用 PyAV 解码与 sounddevice 播放。支持 mp3、wav、flac、aac、ogg、opus（Ogg 封装）和 pcm（单声道有符号 16 位小端，sample_rate 默认 24000）。Custom 的 auto 可探测有封装的音频。开始播放时间还取决于服务端分块、解码缓冲和设备。后端表内 timeout 是 HTTP 请求超时秒数。
-
-### Local HTTP
-
-使用明文 IPv4 回环 127.0.0.1，默认端口 19881。启动时轮询 GET /health 直到 JSON status 为 ready。POST /speak 发送 `{"text":"你好","interrupt":false}`，打断时 interrupt 为 true。Ctrl+C 时向 /stop 发送 `{}`，不会关闭外部服务。已发出的同步请求可能需等到返回或超时。
-
-如果外部服务也会启动 OCR，请先运行本程序并等待服务就绪，避免重复监听。
+<details>
+<summary>扩展语音后端与打包 Windows 桌面版</summary>
 
 ## 环境检查与扩展
 
@@ -167,6 +223,8 @@ Remove-Item Env:PYTHONPATH
 ```
 
 分发时保留 `dist\Skydive-OCR-TTS` 整个目录和其中的 `_internal`。将目录解压到可写位置，双击 `Skydive-OCR-TTS.exe` 即可启动，不需要另装 Python。桌面版在 EXE 同目录读写 `config.local.toml`。打包只带配置示例，不包含个人设置、密钥或外部语音模型。重新构建前先备份输出目录中的个人配置。
+
+</details>
 
 ## 许可
 
