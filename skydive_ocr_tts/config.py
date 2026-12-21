@@ -27,7 +27,7 @@ def validate(config):
     backend = c.setdefault("backend", "sapi")
     if not isinstance(backend, str) or backend not in BACKENDS:
         raise ValueError("未知 backend")
-    for key in ("sapi", "edge", "openai", "custom", "local", "ocr"):
+    for key in ("sapi", "edge", "openai", "custom", "local", "ocr", "gui"):
         if not isinstance(c.get(key, {}), dict):
             raise TypeError(f"{key} 必须为 TOML 表")
 
@@ -42,6 +42,9 @@ def validate(config):
             )
 
     number("timeout", c.get("timeout", 0.65), 0, float("inf"), False)
+    number("dedup_seconds", c.get("dedup_seconds", 10), 0, 600, False)
+    if type(c.get("gui", {}).get("start_hidden", False)) is not bool:
+        raise ValueError("gui.start_hidden 必须为布尔值")
     number("queue_limit", c.get("queue_limit", 16), 1, 1000)
     for key, value in c.get("ocr", {}).items():
         if key not in ("intra_op_num_threads", "inter_op_num_threads"):

@@ -48,7 +48,7 @@ def audio_devices():
     return devices
 
 
-def play(source, fmt, cancel, sample_rate=24000, device=""):
+def play(source, fmt, cancel, sample_rate=24000, device="", *, probe=False):
     import av
     import sounddevice as sd
 
@@ -81,6 +81,8 @@ def play(source, fmt, cancel, sample_rate=24000, device=""):
         output = None
         for frame in audio.decode(audio=0):
             if cancel.is_set():
+                return
+            if probe:
                 return
             if output is None:
                 rate = frame.sample_rate

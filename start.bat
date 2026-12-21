@@ -7,6 +7,12 @@ set "PYTHONHOME="
 set "PATH=%USERPROFILE%\.local\bin;%PATH%"
 where.exe /q uv.exe
 if errorlevel 1 goto python
+if "%SKYDIVE_WINDOWED%"=="1" (
+    uv.exe sync --locked --inexact
+    if errorlevel 1 goto failed
+    start "" ".venv\Scripts\pythonw.exe" "desktop.py"
+    goto done
+)
 uv.exe run --locked python -m skydive_ocr_tts %*
 goto done
 
@@ -51,6 +57,10 @@ copy /y requirements.txt "%stamp%" >nul
 if errorlevel 1 goto failed
 
 :run
+if "%SKYDIVE_WINDOWED%"=="1" (
+    start "" ".venv-pip\Scripts\pythonw.exe" "desktop.py"
+    goto done
+)
 "%exe%" -m skydive_ocr_tts %*
 goto done
 

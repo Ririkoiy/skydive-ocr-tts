@@ -124,8 +124,10 @@ def run(
     worker = threading.local()
 
     def read(ink):
-        if not hasattr(worker, "reader"):
-            worker.reader = Reader(**(ocr or {}))
+        options = ocr or {}
+        if getattr(worker, "options", None) != options:
+            worker.reader = Reader(**options)
+            worker.options = options
         if control:
             control.ocr_calls += 1
         return worker.reader(ink)
@@ -169,6 +171,12 @@ def run(
         inference = Inference(executor, read, control)
         active_until = 0
         while not stop or not stop.is_set():
+            if control:
+                timeout, dedup, interrupt, ocr = control.reading_options(ocr)
+                for tracker in trackers.values():
+                    tracker.timeout, tracker.dedup_seconds = timeout, dedup
+            else:
+                dedup = 10
             if interrupted():
                 generation = control.pause_generation
                 if captures is not None:
@@ -285,7 +293,7 @@ def run(
                     messages.extend((key, rect, text) for _, text in parts if text)
                 else:
                     if key not in trackers:
-                        trackers[key] = Tracker(timeout)
+                        trackers[key] = Tracker(timeout, dedup)
                         trackers[key].recent = recent
                     trackers[key].observe(candidates, time.monotonic())
             status("degraded" if errors else "running")

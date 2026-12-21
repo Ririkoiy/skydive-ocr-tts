@@ -262,6 +262,17 @@ wheels = [
 ]
 
 [[package]]
+name = "pyside6-essentials"
+version = "6.12.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "shiboken6", marker = "platform_machine == 'AMD64' and sys_platform == 'win32'" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/6f/f0/8db372b4730d9a847edd7c1007f23a468e5ee529a322a2e7d26fc788186f/pyside6_essentials-6.12.1-cp310-abi3-win_amd64.whl", hash = "sha256:b5b31abbf2d5c64e8b756d81b198744ef62b0a3c47f0e33ca87523fdd369a9ea", size = 81906382, upload-time = "2026-12-01T07:44:40.414Z" },
+]
+
+[[package]]
 name = "pyyaml"
 version = "6.0.5"
 source = { registry = "https://pypi.org/simple" }
@@ -302,6 +313,14 @@ wheels = [
 ]
 
 [[package]]
+name = "shiboken6"
+version = "6.12.1"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d7/6e/afda9ab9c5a148af65ac154815b1a857407e35c3b9a629bf08bceb308ff2/shiboken6-6.12.1-cp310-abi3-win_amd64.whl", hash = "sha256:2f1946526681a6b18c5cb9bc3dd40c30d1eb1e074d5ae092ab05ecdd9b50b8ff", size = 1284082, upload-time = "2026-12-01T07:45:13.553Z" },
+]
+
+[[package]]
 name = "six"
 version = "1.17.0"
 source = { registry = "https://pypi.org/simple" }
@@ -323,6 +342,7 @@ dependencies = [
     { name = "opencv-python", marker = "platform_machine == 'AMD64' and sys_platform == 'win32'" },
     { name = "pillow", marker = "platform_machine == 'AMD64' and sys_platform == 'win32'" },
     { name = "psutil", marker = "platform_machine == 'AMD64' and sys_platform == 'win32'" },
+    { name = "pyside6-essentials", marker = "platform_machine == 'AMD64' and sys_platform == 'win32'" },
     { name = "rapidocr-onnxruntime", marker = "platform_machine == 'AMD64' and sys_platform == 'win32'" },
     { name = "sounddevice", marker = "platform_machine == 'AMD64' and sys_platform == 'win32'" },
     { name = "tomli-w", marker = "platform_machine == 'AMD64' and sys_platform == 'win32'" },
@@ -347,6 +367,7 @@ requires-dist = [
     { name = "opencv-python", specifier = "<4.12" },
     { name = "pillow", specifier = ">=10" },
     { name = "psutil", specifier = ">=5.9" },
+    { name = "pyside6-essentials", specifier = ">=6.8,<7" },
     { name = "rapidocr-onnxruntime", specifier = "==1.4.4" },
     { name = "sounddevice", specifier = ">=0.5" },
     { name = "tomli-w", specifier = ">=1.2,<2" },

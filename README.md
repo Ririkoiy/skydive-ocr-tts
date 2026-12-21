@@ -2,7 +2,23 @@
 
 Windows 11 x64 的 Skydive 气泡朗读工具。运行环境为 Python 3.12 x64。默认使用离线 SAPI。截图和 OCR 留在本机，选择 Edge、OpenAI Compatible 或自定义服务时会把识别出的文字发往相应服务。请确认目标可信。Console 会在终端显示原文。
 
-## 启动
+## Windows 桌面版
+
+使用已打包版本时，解压完整目录，双击 `Skydive-OCR-TTS.exe`。从源码启动时请按下方说明操作。
+
+双击 [start-gui.bat](start-gui.bat) 准备环境并用 pythonw 打开设置。首次安装需要联网。也可以运行 `uv run --locked python -m skydive_ocr_tts --gui` 或 `.\start.bat --gui` 保留控制台。CLI 和 GUI 共用同一份 `config.local.toml` 和 Windows 监听互斥量。已有实例时先退出旧监听，再点「重试」。
+
+界面跟随 Windows 显示语言。中文显示语言使用简体中文，其他语言使用英文。收到系统语言更改通知后，窗口和托盘会自动更新，保留当前草稿。若 Windows 要求注销，重新登录启动后生效。语言切换不会更换语音后端、音色或翻译识别出的内容。
+
+The desktop app follows the Windows display language. It uses Simplified Chinese for Chinese locales and English otherwise. Run `start-gui.bat` to open settings. Closing the window keeps the listener in the system tray. Choose **Exit** from the tray menu to stop it.
+
+- **语音设置**　启动后自动监听。SAPI 可调整语速和音量，Edge 还可调整音调。音色框可以手动输入。刷新 Edge 音色列表需要联网。HTTP 服务的配置入口位于高级设置。试听使用草稿，播放时可点「停止」。Console 仅向终端输出，使用 pythonw 启动时没有可见终端。
+- **朗读行为**　完整句按标点提交，未完句等待时间默认 0.65 秒。重建气泡后的重复抑制由 `dedup_seconds` 控制，默认 10 秒，范围 0 到 600 秒，0 关闭。两组参数都能单独恢复默认值，保存后生效。
+- **高级设置**　运行统计显示实际监听器的状态。调整 OCR 线程后，下次推理时重新创建识别器。服务页的连接测试使用当前表单。常规页测试语音设置选定的后端。SAPI 检查初始化，Local HTTP 检查健康状态，Edge、OpenAI 和 Custom HTTP 发送「你好」（英文界面发送「Hello」）并尝试解码首帧，不播放声音。在线测试、试听及切换验证可能计费。JSON 字段使用双引号，密钥及请求头默认遮罩，建议使用环境变量。
+- **保存与回退**　切换到在线后端或修改当前在线配置时会先询问是否发送验证请求。验证、设备初始化或写入失败时保留旧队列与文件，可修正草稿后重试。保存会重排 TOML 并移除注释。语音参数或队列长度改变会清空原队列。仅修改朗读策略、OCR 或界面选项会保留正在播放的语音。
+- **托盘**　关闭窗口后继续运行，点击托盘图标恢复窗口。右键菜单可暂停、恢复、切换已保存的后端或退出。退出会取消试听，等待监听和工作线程释放资源。系统托盘不可用时关闭即退出。「登录时自动启动」默认关闭，保存时管理当前用户 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 下的 `Skydive OCR TTS`。移动安装目录前请先关闭并保存。启动时隐藏到托盘可单独设置，对应 `[gui]` 下的 `start_hidden`。
+
+## 命令行启动
 
 解压到可写目录后，双击 `start.bat`。首次启动需要联网下载依赖，请等待安装完成，程序会自动开始监听。以后直接双击同一个文件，无需手动创建或激活虚拟环境。
 
@@ -91,7 +107,7 @@ inter_op_num_threads = 1
 
 气泡按位置匹配，允许边缘或中心对齐的尺寸变化。图像变化时重新 OCR，忽略空白、换行差异，按已读前缀对齐少量错字和漏字。句号、问号、感叹号、分号、中文省略号等触发提交。未完句保持不变达到顶层 `timeout`（默认 0.65 秒）后提交。例如“你好。今天”会先读“你好。”，若超时前更新为“你好。今天下雨了！”就只追加“今天下雨了！”。
 
-气泡消失即清除其进度、丢弃未提交尾句。跨气泡保留 10 秒去重，忽略空白，因此短期内有意重复的相同句子也会被抑制。PID 变化时重建跟踪器。大幅移动、相邻气泡交错或大段识别错误可能导致漏读或重读。
+气泡消失即清除其进度、丢弃未提交尾句。跨气泡默认保留 10 秒去重（由 `dedup_seconds` 控制），忽略空白，因此短期内有意重复的相同句子也会被抑制。PID 变化时重建跟踪器。大幅移动、相邻气泡交错或大段识别错误可能导致漏读或重读。
 
 默认按提交顺序播放。顶层 `interrupt = true` 时，新一帧有可读内容就取消前一批播放、清空旧队列，同帧各句仍按顺序播放。流式出字时建议保持默认值。失败的任务会报告错误类型并跳过，避免重试已播放的部分。
 
@@ -138,7 +154,19 @@ timeout = 60
 
 新增自行播放的后端实现 speech.py 的 Backend 接口。返回音频的后端可继承 providers.AudioBackend 并实现异步 chunks，然后在 BACKENDS 注册。队列在单一工作线程中创建和使用适配器，OCR 线程仅提交文字。
 
-后续 PyInstaller onedir 打包时使用调用 skydive_ocr_tts.__main__.main 的入口脚本，在 exe 同目录放置用户配置。需收集 WinRT 绑定及其 _table.pywinrt 数据、RapidOCR 模型和配置、ONNX Runtime、PyAV 和 PortAudio 原生库、在线服务所需证书数据，并在目标机验证。打包无需带入本机配置、密钥或外部语音模型。
+## Windows x64 桌面版打包
+
+在项目根目录使用 Python 3.12 x64 和 uv。PyInstaller 安装在单独的构建目录，桌面入口为 [desktop.py](desktop.py)，打包规则见 [Skydive.spec](Skydive.spec)。
+
+```powershell
+uv sync --locked
+uv pip install --python .venv\Scripts\python.exe --target build\tools pyinstaller==6.22.3 pyinstaller-hooks-contrib==2026.11
+$env:PYTHONPATH = (Resolve-Path build\tools).Path
+.venv\Scripts\python.exe -m PyInstaller Skydive.spec
+Remove-Item Env:PYTHONPATH
+```
+
+分发时保留 `dist\Skydive-OCR-TTS` 整个目录和其中的 `_internal`。将目录解压到可写位置，双击 `Skydive-OCR-TTS.exe` 即可启动，不需要另装 Python。桌面版在 EXE 同目录读写 `config.local.toml`。打包只带配置示例，不包含个人设置、密钥或外部语音模型。重新构建前先备份输出目录中的个人配置。
 
 ## 许可
 

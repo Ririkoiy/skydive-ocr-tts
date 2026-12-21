@@ -2,7 +2,11 @@
 backend = "sapi" # sapi | edge | openai | custom | local (旧名 http) | console
 queue_limit = 16 # 最多等待的语句数，满时丢弃最早的等待项
 timeout = 0.65   # 未完句停止变化多少秒后提交
+dedup_seconds = 10 # 重建气泡时抑制重复朗读的时间，0 关闭
 interrupt = false # 新一批文字打断上一批
+
+[gui]
+start_hidden = false # 有可用托盘时隐藏主窗口
 
 [ocr]
 intra_op_num_threads = 2 # 单个算子使用的线程数，单核环境设为 1

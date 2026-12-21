@@ -51,7 +51,7 @@ class Listener:
         self.on_state = on_state
         self.on_error = on_error
         self._lock = threading.RLock()
-        self._switch = threading.Lock()
+        self._switch = threading.RLock()
         self._thread = None
         self._audio = None
         self.stop_event = threading.Event()
@@ -69,6 +69,16 @@ class Listener:
     def config(self):
         with self._lock:
             return deepcopy(self._config)
+
+    def reading_options(self, ocr=None):
+        with self._lock:
+            c = self._config
+            return (
+                c.get("timeout", 0.65),
+                c.get("dedup_seconds", 10),
+                c.get("interrupt", False),
+                c.get("ocr", ocr),
+            )
 
     def snapshot(self):
         with self._lock:
@@ -188,23 +198,42 @@ class Listener:
             return self._audio.speak(text, True)
 
     def switch_backend(self, backend, options=None):
-        """Prepare first, swap atomically, and retire the previous worker before playback."""
         with self._switch:
-            if not self._audio or self.stop_event.is_set():
-                raise RuntimeError("监听器未运行")
             c = self.config
             c["backend"] = backend
             if options is not None:
                 c["local" if backend == "http" else backend] = options
-            c = validate(c)
+            self.reconfigure(c)
+
+    def reconfigure(self, config, commit=None):
+        """Prepare first. A failed commit leaves the running queue untouched."""
+        with self._switch:
+            if not self._audio or self.stop_event.is_set():
+                raise RuntimeError("监听器未运行")
+            c = validate(config)
+            backend = c["backend"]
+            old_config = self._config
+            if commit and all(
+                c.get(k) == old_config.get(k)
+                for k in ("backend", backend, "port", "queue_limit")
+            ):
+                # Behavior and UI changes shouldn't interrupt ongoing speech.
+                commit(c)
+                with self._lock:
+                    self._config = c
+                return
             if backend in ("http", "local") and check(c).get("status") != "ready":
                 raise RuntimeError("本机语音服务未就绪")
             gate = threading.Event()
             new = make_audio(c, self.error, gate)
             try:
+                if self.stop_event.is_set():
+                    raise RuntimeError("监听器未运行")
+                # _switch pins the old worker through commit. Do not block
+                # snapshot(), pause() or stop() on filesystem IO.
+                if commit:
+                    commit(c)
                 with self._lock:
-                    if not self._audio or self.stop_event.is_set():
-                        raise RuntimeError("监听器未运行")
                     old = self._audio
                     self._dropped += old.dropped
                     self._config, self._audio = c, new

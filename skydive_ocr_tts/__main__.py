@@ -15,7 +15,13 @@ def report(message):
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv == ["--gui"]:
+        from .gui import main as desktop
+
+        return desktop()
     parser = argparse.ArgumentParser(description="Skydive 气泡朗读")
+    parser.add_argument("--gui", action="store_true", help="单独使用，打开桌面设置")
     parser.add_argument("--backend", choices=BACKENDS)
     parser.add_argument("--port", type=int)
     parser.add_argument("--box", type=int, nargs=4, metavar=("L", "T", "R", "B"))
@@ -35,6 +41,8 @@ def main(argv=None):
         "--preview", nargs="?", const="你好，这是语音试听。", metavar="TEXT"
     )
     args = parser.parse_args(argv)
+    if args.gui:
+        parser.error("--gui 不能与命令行监听参数混用")
     if os.name != "nt":
         parser.error("需要 Windows")
     if args.box and (args.box[2] <= args.box[0] or args.box[3] <= args.box[1]):

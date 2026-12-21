@@ -26,6 +26,7 @@ dependencies = [
     "winrt-windows-graphics-directx-direct3d11>=4!10.0.28000.3231",
     "winrt-windows-security-authorization-appcapabilityaccess>=4!10.0.28000.3231",
     "tomli-w>=1.2,<2",
+    "pyside6-essentials>=6.8,<7",
 ]
 
 [tool.uv]

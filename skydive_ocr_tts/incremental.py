@@ -198,8 +198,9 @@ class Bubble:
 
 
 class Tracker:
-    def __init__(self, timeout=0.65):
+    def __init__(self, timeout=0.65, dedup_seconds=10):
         self.timeout = timeout
+        self.dedup_seconds = dedup_seconds
         self.items = {}
         self.recent = {}
 
@@ -238,10 +239,13 @@ class Tracker:
                 ends = state.occurrences.setdefault(token, [])
                 ends.append(len(state.spoken))
                 key = (token, len(ends))
-                if now - self.recent.get(key, -100) > 10:
+                if (
+                    not self.dedup_seconds
+                    or now - self.recent.get(key, -float("inf")) > self.dedup_seconds
+                ):
                     messages.append((box, msg))
                     self.recent[key] = now
         for key, stamp in list(self.recent.items()):
-            if now - stamp >= 12:
+            if now - stamp > self.dedup_seconds:
                 del self.recent[key]
         return messages
