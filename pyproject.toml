@@ -1,0 +1,33 @@
+[project]
+license = "LicenseRef-MITNC-1.0"
+license-files = ["LICENSE"]
+name = "skydive-ocr-tts"
+version = "0.1.0"
+description = "Windows Skydive overlay reader with local speech backends"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pillow>=10",
+    "numpy<2",
+    "rapidocr-onnxruntime==1.4.4",
+    "opencv-python<4.12",
+    "psutil>=5.9",
+    "comtypes>=1.4",
+    "edge-tts>=7,<8",
+    "av>=14",
+    "sounddevice>=0.5",
+    "aiohttp>=3.10",
+    "winrt-windows-graphics-capture>=4!10.0.28000.3231",
+    "winrt-windows-graphics-capture-interop>=4.0.0",
+    "winrt-windows-graphics-directx-direct3d11-interop>=4.1.0",
+    "winrt-windows-graphics-imaging>=4!10.0.28000.3231",
+    "winrt-windows-storage-streams>=4!10.0.28000.3231",
+    "winrt-windows-graphics-directx>=4!10.0.28000.3231",
+    "winrt-windows-graphics>=4!10.0.28000.3231",
+    "winrt-windows-graphics-directx-direct3d11>=4!10.0.28000.3231",
+    "winrt-windows-security-authorization-appcapabilityaccess>=4!10.0.28000.3231",
+    "tomli-w>=1.2,<2",
+]
+
+[tool.uv]
+package = false
+environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]
